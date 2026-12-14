@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="fa">
+<head>
+    <meta charset="UTF-8">
+    <title>Snake Pro - Fast Version</title>
+    <style>
+        body {
+            background-color: #111;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            color: white;
+            font-family: Arial, sans-serif;
+        }
+        canvas {
+            border: 5px solid #00ff41;
+            box-shadow: 0 0 20px #00ff41;
+            background-color: #000;
+        }
+        .info {
+            margin-bottom: 10px;
+            font-size: 24px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="info">امتیاز: <span id="score">0</span></div>
+    <canvas id="snakeGame" width="400" height="400"></canvas>
+
+    <script>
+        const canvas = document.getElementById("snakeGame");
+        const ctx = canvas.getContext("2d");
+        const scoreElement = document.getElementById("score");
+
+        const box = 20; // اندازه هر بلوک
+        let score = 0;
+        let gameSpeed = 70; // سرعت بالا (کمتر از 100 برای سرعت بیشتر)
+
+        // تعریف مار (شروع با حرکت به سمت راست)
+        let snake = [];
+        snake[0] = { x: 9 * box, y: 10 * box };
+        snake[1] = { x: 8 * box, y: 10 * box };
+        snake[2] = { x: 7 * box, y: 10 * box };
+
+        let food = {
+            x: Math.floor(Math.random() * 19 + 1) * box,
+            y: Math.floor(Math.random() * 19 + 1) * box
+        };
+
+        let d; // جهت حرکت
+
+        // گوش دادن به کلیدها
+        document.addEventListener("keydown", direction);
+
+        function direction(event) {
+            let key = event.keyCode;
+            // جلوگیری از حرکت معکوس (مثلاً از راست به چپ ناگهانی)
+            if(key == 37 && d != "RIGHT") { d = "LEFT"; }
+            else if(key == 38 && d != "DOWN") { d = "UP"; }
+            else if(key == 39 && d != "LEFT") { d = "RIGHT"; }
+            else if(key == 40 && d != "UP") { d = "DOWN"; }
+        }
+
+        // تابع بررسی برخورد با خود مار
+        function collision(head, array) {
+            for(let i = 0; i < array.length; i++) {
+                if(head.x == array[i].x && head.y == array[i].y) return true;
+            }
+            return false;
+        }
+
+        function draw() {
+            ctx.fillStyle = "black";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            for(let i = 0; i < snake.length; i++) {
+                ctx.fillStyle = (i == 0) ? "#00ff41" : "#008f11";
+                ctx.fillRect(snake[i].x, snake[i].y, box, box);
+                ctx.strokeStyle = "black";
+                ctx.strokeRect(snake[i].x, snake[i].y, box, box);
+            }
+
+            // رسم غذا
+            ctx.fillStyle = "red";
+            ctx.fillRect(food.x, food.y, box, box);
+
+            // موقعیت سر مار قدیمی
+            let snakeX = snake[0].x;
+            let snakeY = snake[0].y;
+
+            // حرکت دادن سر بر اساس جهت
+            if( d == "LEFT") snakeX -= box;
+            if( d == "UP") snakeY -= box;
+            if( d == "RIGHT") snakeX += box;
+            if( d == "DOWN") snakeY += box;
+
+            // اگر مار غذا خورد
+            if(snakeX == food.x && snakeY == food.y) {
+                score++;
+                scoreElement.innerHTML = score;
+                food = {
+                    x: Math.floor(Math.random() * 19 + 1) * box,
+                    y: Math.floor(Math.random() * 19 + 1) * box
+                };
+                // افزایش سرعت با هر غذا (کم کردن تاخیر)
+                if (gameSpeed > 30) gameSpeed -= 2; 
+            } else {
+                // حذف دم مار (حرکت عادی)
+                if (d) snake.pop(); 
+            }
+
+            // سر جدید مار
+            let newHead = { x: snakeX, y: snakeY };
+
+            // قوانین مرگ (برخورد با دیواره یا بدن)
+            if(snakeX < 0 || snakeX >= canvas.width || snakeY < 0 || snakeY >= canvas.height || collision(newHead, snake)) {
+                clearInterval(game);
+                alert("Game Over! امتیاز شما: " + score);
+                location.reload();
+            }
+
+            // اگر جهت تعیین شده بود، سر جدید اضافه شود
+            if (d) snake.unshift(newHead);
+        }
+
+        // اجرای اصلی بازی با سرعت متغیر
+        let game = setInterval(draw, gameSpeed);
+
+    </script>
+</body>
+</html>
