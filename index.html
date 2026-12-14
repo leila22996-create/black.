@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pro Air Hockey | طراحی حرفه‌ای</title>
+    <style>
+        :root {
+            --primary: #00d2ff;
+            --secondary: #ff0055;
+            --bg: #1a1a1a;
+        }
+
+        body {
+            margin: 0;
+            background-color: var(--bg);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+        }
+
+        #game-wrapper {
+            position: relative;
+            box-shadow: 0 0 50px rgba(0, 210, 255, 0.3);
+            border-radius: 15px;
+            overflow: hidden;
+        }
+
+        canvas {
+            background: radial-gradient(circle, #2c3e50 0%, #000000 100%);
+            display: block;
+            cursor: none; /* مخفی کردن موس داخل بازی */
+        }
+
+        /* منوی شروع و پایان */
+        #overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+            transition: 0.5s;
+        }
+
+        h1 { color: var(--primary); margin-bottom: 10px; }
+        p { color: #ccc; margin-bottom: 20px; }
+
+        button {
+            padding: 12px 35px;
+            font-size: 18px;
+            background: var(--primary);
+            border: none;
+            border-radius: 25px;
+            color: white;
+            cursor: pointer;
+            transition: 0.3s;
+            font-weight: bold;
+        }
+
+        button:hover {
+            transform: scale(1.1);
+            box-shadow: 0 0 20px var(--primary);
+        }
+
+        .score-display {
+            position: absolute;
+            top: 20px;
+            width: 100%;
+            display: flex;
+            justify-content: space-around;
+            font-size: 30px;
+            font-weight: bold;
+            pointer-events: none;
+            text-shadow: 0 0 10px rgba(255,255,255,0.5);
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-wrapper">
+        <div class="score-display">
+            <span id="playerScore" style="color: var(--primary);">0</span>
+            <span id="aiScore" style="color: var(--secondary);">0</span>
+        </div>
+
+        <!-- منو -->
+        <div id="overlay">
+            <h1 id="statusTitle">AIR HOCKEY PRO</h1>
+            <p id="statusDesc">از موس برای حرکت استفاده کنید</p>
+            <button onclick="startGame()">شروع بازی</button>
+        </div>
+
+        <canvas id="hockeyCanvas" width="400" height="600"></canvas>
+    </div>
+
+    <script>
+        const canvas = document.getElementById("hockeyCanvas");
+        const ctx = canvas.getContext("2d");
+        const overlay = document.getElementById("overlay");
+        const statusTitle = document.getElementById("statusTitle");
+        const statusDesc = document.getElementById("statusDesc");
+        const pScoreEl = document.getElementById("playerScore");
+        const aScoreEl = document.getElementById("aiScore");
+
+        let gameRunning = false;
+        let playerScore = 0;
+        let aiScore = 0;
+
+        // تنظیمات اشیاء
+        const paddleRadius = 30;
+        const puckRadius = 15;
+
+        let player = { x: 200, y: 550, radius: paddleRadius, color: '#00d2ff' };
+        let ai = { x: 200, y: 50, radius: paddleRadius, color: '#ff0055' };
+        let puck = { x: 200, y: 300, dx: 0, dy: 0, radius: puckRadius, color: '#fff' };
+
+        // ردیابی موس
+        canvas.addEventListener("mousemove", (e) => {
+            if (!gameRunning) return;
+            const rect = canvas.getBoundingClientRect();
+            let mouseX = e.clientX - rect.left;
+            let mouseY = e.clientY - rect.top;
+
+            // محدود کردن پدال بازیکن به نیمه خود
+            player.x = Math.max(paddleRadius, Math.min(canvas.width - paddleRadius, mouseX));
+            player.y = Math.max(canvas.height / 2 + paddleRadius, Math.min(canvas.height - paddleRadius, mouseY));
+        });
+
+        function startGame() {
+            playerScore = 0;
+            aiScore = 0;
+            pScoreEl.innerText = "0";
+            aScoreEl.innerText = "0";
+            resetPuck();
+            overlay.style.opacity = "0";
+            setTimeout(() => { overlay.style.display = "none"; }, 500);
+            gameRunning = true;
+            requestAnimationFrame(update);
+        }
+
+        function resetPuck() {
+            puck.x = canvas.width / 2;
+            puck.y = canvas.height / 2;
+            puck.dx = (Math.random() - 0.5) * 6;
+            puck.dy = (Math.random() - 0.5) * 6;
+        }
+
+        function gameOver(winner) {
+            gameRunning = false;
+            overlay.style.display = "flex";
+            setTimeout(() => { overlay.style.opacity = "1"; }, 10);
+            
+            if (winner === 'player') {
+                statusTitle.innerText = "برد شما!";
+                statusTitle.style.color = "#00ff41";
+            } else {
+                statusTitle.innerText = "باختید!";
+                statusTitle.style.color = "#ff0055";
+            }
+            statusDesc.innerText = `امتیاز نهایی: ${playerScore} - ${aiScore}`;
+        }
+
+        function update() {
+            if (!gameRunning) return;
+
+            // 1. حرکت دادن دیسک (Puck)
+            puck.x += puck.dx;
+            puck.y += puck.dy;
+
+            // 2. برخورد با دیواره‌های چپ و راست
+            if (puck.x + puck.radius > canvas.width || puck.x - puck.radius < 0) {
+                puck.dx *= -1;
+            }
+
+            // 3. برخورد با دیواره‌های بالا و پایین (امتیازدهی)
+            if (puck.y - puck.radius < 0) {
+                playerScore++;
+                pScoreEl.innerText = playerScore;
+                resetPuck();
+            } else if (puck.y + puck.radius > canvas.height) {
+                aiScore++;
+                aScoreEl.innerText = aiScore;
+                resetPuck();
+            }
+
+            // 4. هوش مصنوعی ساده (AI)
+            let aiTargetX = puck.x;
+            ai.x += (aiTargetX - ai.x) * 0.1; // سرعت حرکت هوش مصنوعی
+            // محدودیت حرکت AI به نیمه خود
+            if (ai.y > canvas.height / 2 - ai.radius) ai.y = canvas.height/2 - ai.radius; 
+            // اصلاح موقعیت AI برای حرکت در نیمه بالا
+            ai.y = Math.max(ai.radius, Math.min(canvas.height/2 - ai.radius, ai.y + (puck.y - ai.y) * 0.08));
+            // دقت بیشتر در حرکت افقی
+            ai.x = Math.max(ai.radius, Math.min(canvas.width - ai.radius, ai.x + (puck.x - ai.x) * 0.1));
+
+            // 5. برخورد پدال‌ها با دیسک (Collision Physics)
+            checkPaddleCollision(player);
+            checkPaddleCollision(ai);
+
+            draw();
+            requestAnimationFrame(update);
+        }
+
+        function checkPaddleCollision(paddle) {
+            let distX = puck.x - paddle.x;
+            let distY = puck.y - paddle.y;
+            let distance = Math.sqrt(distX * distX + distY * distY);
+
+            if (distance < paddle.radius + puck.radius) {
+                // محاسبه زاویه برخورد برای فیزیک واقعی‌تر
+                let angle = Math.atan2(distY, distX);
+                let speed = Math.sqrt(puck.dx * puck.dx + puck.dy * puck.dy) + 0.5; // کمی افزایش سرعت در برخورد
+                
+                puck.dx = Math.cos(angle) * speed;
+                puck.dy = Math.sin(angle) * speed;
+                
+                // جلوگیری از گیر کردن دیسک داخل پدال
+                puck.x = paddle.x + (paddle.radius + puck.radius) * Math.cos(angle);
+                puck.y = paddle.y + (paddle.radius + puck.radius) * Math.sin(angle);
+            }
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // رسم خط وسط
+            ctx.strokeStyle = "rgba(255, 255, 255, 0.2)";
+            ctx.lineWidth = 5;
+            ctx.beginPath();
+            ctx.moveTo(0, canvas.height / 2);
+            ctx.lineTo(canvas.width, canvas.height / 2);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(canvas.width/2, canvas.height/2, 50, 0, Math.PI*2);
+            ctx.stroke();
+
+            // رسم پدال‌ها
+            drawCircle(player.x, player.y, player.radius, player.color);
+            drawCircle(ai.x, ai.y, ai.radius, ai.color);
+
+            // رسم دیسک
+            drawCircle(puck.x, puck.y, puck.radius, puck.color);
+        }
+
+        function drawCircle(x, y, r, color) {
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.arc(x, y, r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.closePath();
+        }
+    </script>
+</body>
+</html>
